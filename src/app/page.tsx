@@ -4,13 +4,19 @@ export default function Home() {
       <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">
         Project Evergreen
       </p>
-      <h1 className="mt-3 text-4xl font-semibold">Local setup is ready</h1>
+      <h1 className="mt-3 text-4xl font-semibold">Project Evergreen</h1>
       <p className="mt-4 text-lg text-zinc-600">
-        The Next.js app is running and configured to use the existing Supabase project.
+        Role-aware case management for the Project Evergreen investigation.
       </p>
       <p className="mt-2 text-lg text-zinc-600">
-        本地設定已就緒。此 Next.js 網站已連接到既有的 Supabase 專案。
+        專為 Project Evergreen 調查而設的角色權限案件管理系統。
       </p>
+      <a
+        href="/login"
+        className="mt-8 inline-flex w-fit rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white"
+      >
+        Sign in / 登入
+      </a>
     </main>
   );
 }
