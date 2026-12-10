@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RedIndicator } from "@/components/RedIndicator";
-import type { GameState } from "@/utils/game/constants";
+import {
+  MORSE_SIGNAL_RELEASE_SECONDS,
+  type GameState,
+} from "@/utils/game/constants";
 import { createClient } from "@/utils/supabase/client";
 
 type BoardState = {
@@ -19,6 +22,8 @@ type BoardState = {
   c31Status: string;
   c31ReleasedAt: string | null;
   morseWarning: boolean;
+  morseSignalStartSeconds: number;
+  morseControlWarning?: boolean;
   timer: { running: boolean; elapsedSeconds: number; remainingSeconds: number };
   finalCodeOpen: boolean;
   signalAvailable: boolean;
@@ -30,6 +35,18 @@ type BoardState = {
     bodyEn: string | null;
     bodyZh: string | null;
   } | null;
+};
+
+type OverviewEvent = {
+  event_code: string;
+  release_minute: number | null;
+  title_en: string;
+  title_zh: string;
+  playerActions: { en: string; zh: string };
+  clueIds: string[];
+  departments: string[];
+  locations: string[];
+  conditional?: boolean;
 };
 
 const indicators = [
@@ -46,9 +63,29 @@ function formatTime(seconds: number) {
   return `${String(Math.floor(safeSeconds / 60)).padStart(2, "0")}:${String(safeSeconds % 60).padStart(2, "0")}`;
 }
 
+function overviewEventOrder(event: OverviewEvent) {
+  if (event.event_code === "E16-UPDATE") return 16.5;
+  const match = event.event_code.match(/^E(\d{2})/);
+  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+function overviewEventTime(event: OverviewEvent) {
+  if (event.event_code === "E18") return "AFTER T+75";
+  if (event.release_minute === null) return "CONDITIONAL";
+  return `T+${String(event.release_minute).padStart(2, "0")}`;
+}
+
+function overviewEventCode(event: OverviewEvent) {
+  return event.event_code === "E16-UPDATE"
+    ? "E16 · UPDATE"
+    : event.event_code;
+}
+
 export function StatusBoard({ compact = false }: { compact?: boolean }) {
   const [board, setBoard] = useState<BoardState | null>(null);
+  const [releasedEvents, setReleasedEvents] = useState<OverviewEvent[]>([]);
   const [error, setError] = useState("");
+  const [eventsError, setEventsError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -68,15 +105,36 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
       }
     }
 
+    async function refreshEvents() {
+      try {
+        const response = await fetch("/api/events", { cache: "no-store" });
+        if (!response.ok) throw new Error("Released events could not be refreshed.");
+        const nextEvents = (await response.json()) as OverviewEvent[];
+        if (active) {
+          setReleasedEvents(nextEvents);
+          setEventsError("");
+        }
+      } catch {
+        if (active) setEventsError("Released events are temporarily unavailable.");
+      }
+    }
+
     void refresh();
-    const refreshId = window.setInterval(() => void refresh(), 5000);
+    if (compact) void refreshEvents();
+    const refreshId = window.setInterval(() => {
+      void refresh();
+      if (compact) void refreshEvents();
+    }, 5000);
     const supabase = createClient();
     const channel = supabase
       .channel("projector-public-event-feed")
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "public_event_feed" },
-        () => void refresh(),
+        () => {
+          void refresh();
+          if (compact) void refreshEvents();
+        },
       )
       .subscribe();
     const clockId = window.setInterval(() => {
@@ -99,7 +157,7 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
       window.clearInterval(clockId);
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [compact]);
 
   const tone =
     board?.gameState === "ACTIVE"
@@ -107,6 +165,10 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
       : board?.gameState === "COMPLETED"
         ? "completed"
         : "locked";
+  const latestEvent = releasedEvents
+    .slice()
+    .sort((left, right) => overviewEventOrder(left) - overviewEventOrder(right))
+    .at(-1) ?? null;
 
   if (compact) {
     return (
@@ -122,18 +184,59 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
           </span>
         </section>
 
-        <section aria-label="Newest event" className="compact-latest-event panel">
-          <span className="compact-panel-label">NEWEST EVENT</span>
-          {board?.latestAnnouncement ? (
-            <>
-              <span className="compact-event-code mono">{board.currentEventCode ?? "PUBLIC UPDATE"}</span>
-              <h2>{board.latestAnnouncement.titleEn}</h2>
-              <h3>{board.latestAnnouncement.titleZh}</h3>
-              <p>{board.latestAnnouncement.bodyEn}</p>
-            </>
+        <section aria-label="Latest released event" className="compact-latest-event panel">
+          <div className="compact-event-heading">
+            <span className="compact-panel-label">LATEST EVENT</span>
+            <Link className="compact-event-log-link" href="/events">EVENT LOG ↗</Link>
+          </div>
+          {eventsError && <p className="compact-live-error" role="status">{eventsError}</p>}
+          {latestEvent ? (
+            <article className="compact-current-event">
+              <div className="compact-event-card-meta">
+                <span className="mono">{overviewEventCode(latestEvent)}</span>
+                <span className="mono">{overviewEventTime(latestEvent)}</span>
+                <span className={`compact-event-status${latestEvent.conditional ? " is-conditional" : ""}`}>
+                  {latestEvent.conditional
+                    ? "CONDITIONAL"
+                    : latestEvent.event_code === "E18"
+                      ? "POST-GAME"
+                      : "RELEASED"}
+                </span>
+              </div>
+              <div className="compact-event-title">
+                <h2>{latestEvent.title_en}</h2>
+                <h3 lang="zh">{latestEvent.title_zh}</h3>
+              </div>
+              <div className="compact-event-details-grid">
+                <section className="compact-event-detail">
+                  <span className="compact-event-detail-label">SHORT DESCRIPTION / 行動簡介</span>
+                  <p>{latestEvent.playerActions.en}</p>
+                </section>
+                <section className="compact-event-detail">
+                  <span className="compact-event-detail-label">DEPARTMENT / 部門</span>
+                  <p>{latestEvent.departments.join(" · ") || "NOT SPECIFIED"}</p>
+                </section>
+                <section className="compact-event-detail">
+                  <span className="compact-event-detail-label">PLACE / 地點</span>
+                  <p>
+                    {latestEvent.locations[0] ?? "NOT SPECIFIED"}
+                    {latestEvent.locations.length > 1 && ` · +${latestEvent.locations.length - 1} more`}
+                  </p>
+                </section>
+                <section className="compact-event-detail">
+                  <span className="compact-event-detail-label">EVIDENCE / 已發放證物</span>
+                  <p>
+                    {latestEvent.clueIds.filter((clueId) => clueId !== "C31").join(", ") ||
+                      (latestEvent.event_code === "E12"
+                        ? "Status Board · paper prompt"
+                        : "No evidence IDs")}
+                  </p>
+                </section>
+              </div>
+            </article>
           ) : (
             <p className="compact-event-empty">
-              {error ? "EVENT FEED UNAVAILABLE" : "NO RELEASED EVENT"}
+              {eventsError ? "EVENT FEED UNAVAILABLE" : "NO RELEASED EVENTS"}
             </p>
           )}
         </section>
@@ -144,10 +247,15 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
             gameState={board?.gameState ?? "READY"}
             morseWarning={board?.morseWarning ?? false}
             signalAvailable={board?.signalAvailable ?? false}
+            signalStartSeconds={board?.morseSignalStartSeconds ?? MORSE_SIGNAL_RELEASE_SECONDS}
             textFallbackAvailable={board?.morseTextFallbackAvailable ?? false}
           />
+          {board?.morseControlWarning && (
+            <p className="morse-control-warning" role="status">
+              Guardian timing controls unavailable; the default T+12:30 signal schedule is active.
+            </p>
+          )}
         </section>
-        {error && <p className="compact-live-error" role="status">{error}</p>}
       </div>
     );
   }
@@ -242,7 +350,7 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
           ) : (
             <p className="panel-copy">No event has been released to the public feed yet.</p>
           )}
-          <Link className="text-link" href="#events">View released event log ↗</Link>
+          <Link className="text-link" href="/events">View released event log ↗</Link>
         </section>
       </div>
 
@@ -263,8 +371,14 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
             gameState={board.gameState}
             morseWarning={board.morseWarning}
             signalAvailable={board.signalAvailable}
+            signalStartSeconds={board.morseSignalStartSeconds}
             textFallbackAvailable={board.morseTextFallbackAvailable}
           />
+          {board.morseControlWarning && (
+            <p className="morse-control-warning" role="status">
+              Guardian timing controls unavailable; the default T+12:30 signal schedule is active.
+            </p>
+          )}
           <p className="panel-copy mt-2">
             Static Morse characters are provided as an accessibility alternative. No decoded phrase is shown.
           </p>

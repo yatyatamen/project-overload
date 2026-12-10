@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { GAME_DURATION_SECONDS, MORSE_SIGNAL_RELEASE_SECONDS } from "@/utils/game/constants";
 
 type GameState = "READY" | "ACTIVE" | "PAUSED" | "STOPPED" | "COMPLETED";
 type AdminData = {
   board: {
     game_state: GameState;
     elapsed_seconds: number;
+    morse_signal_start_seconds: number;
   };
 };
 type GameAction = "start_game" | "restart_game" | "pause_game" | "resume_game" | "end_game";
@@ -23,7 +26,13 @@ function isAdminData(value: unknown): value is AdminData {
   return "game_state" in board
     && isGameState(board.game_state)
     && "elapsed_seconds" in board
-    && typeof board.elapsed_seconds === "number";
+    && typeof board.elapsed_seconds === "number"
+    && "morse_signal_start_seconds" in board
+    && typeof board.morse_signal_start_seconds === "number";
+}
+
+function formatTime(seconds: number) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function errorMessage(result: unknown, fallback: string) {
@@ -44,6 +53,8 @@ export function AdminConsole() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [morseStartSeconds, setMorseStartSeconds] = useState(MORSE_SIGNAL_RELEASE_SECONDS);
+  const morseStartChanged = useRef(false);
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/admin", { cache: "no-store" });
@@ -51,6 +62,9 @@ export function AdminConsole() {
     if (!response.ok) throw new Error(errorMessage(result, "Staff controls could not be loaded."));
     if (!isAdminData(result)) throw new Error("Staff controls returned invalid operation status.");
     setData(result);
+    if (!morseStartChanged.current) {
+      setMorseStartSeconds(result.board.morse_signal_start_seconds);
+    }
   }, []);
 
   useEffect(() => {
@@ -91,6 +105,32 @@ export function AdminConsole() {
     }
   }
 
+  async function seekMorseSignal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "seek_morse_signal",
+          startSeconds: morseStartSeconds,
+        }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) throw new Error(errorMessage(result, "MORSE-S1 could not be moved."));
+      morseStartChanged.current = false;
+      await refresh();
+      setNotice(`MORSE-S1 will repeat from T+${formatTime(morseStartSeconds)}.`);
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "MORSE-S1 could not be moved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     try {
       const response = await fetch("/api/restricted-access/logout", { method: "POST" });
@@ -105,6 +145,7 @@ export function AdminConsole() {
   const elapsedMinutes = Math.floor((data?.board.elapsed_seconds ?? 0) / 60);
   const canStop = state === "ACTIVE";
   const canEnd = state === "ACTIVE" || state === "PAUSED" || state === "STOPPED";
+  const canSeekMorse = state === "ACTIVE" || state === "PAUSED";
   const startAction =
     state === "PAUSED" ? "resume_game" : state === "COMPLETED" ? "restart_game" : "start_game";
   const startLabel = state === "COMPLETED" ? "RESET & START" : "START";
@@ -185,6 +226,37 @@ export function AdminConsole() {
           </div>
         </section>
       )}
+
+      <section className="mt-6 rounded-xl border border-zinc-200 p-6">
+        <h2 className="text-lg font-semibold">MORSE-S1 timing</h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          The public signal loops automatically. Set its game-time start point.
+        </p>
+        <form className="mt-4 grid gap-3" onSubmit={seekMorseSignal}>
+          <label className="grid gap-2 text-sm font-medium" htmlFor="morse-start-time">
+            <span>Jump to T+{formatTime(morseStartSeconds)}</span>
+            <input
+              disabled={busy || !canSeekMorse}
+              id="morse-start-time"
+              max={GAME_DURATION_SECONDS}
+              min={0}
+              onChange={(event) => {
+                morseStartChanged.current = true;
+                setMorseStartSeconds(Number(event.target.value));
+              }}
+              type="range"
+              value={morseStartSeconds}
+            />
+          </label>
+          <button
+            className="w-fit rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+            disabled={busy || !canSeekMorse}
+            type="submit"
+          >
+            {busy ? "UPDATING…" : "JUMP TO TIME"}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }

@@ -62,12 +62,12 @@ export const STAFF_EVENT_GUIDE: Record<EventCode, StaffEventGuideEntry> = {
   },
   E04: {
     guardianAction: {
-      en: "Release C34; show the MORSE warning at T+12:00, begin the sequence at T+12:30, and make its static text fallback available at T+12:50.",
-      zh: "開放 C34；於 T+12:00 顯示 MORSE 提示、T+12:30 開始序列，並於 T+12:50 提供靜態文字版本。",
+      en: "Release C34; show the MORSE warning at T+12:00, begin the sequence at T+12:30 by default, and make its static text fallback available at T+12:50. The public light loops while active; Guardians may jump its start point from Staff Controls.",
+      zh: "開放 C34；預設於 T+12:00 顯示 MORSE 提示、T+12:30 開始序列，並於 T+12:50 提供靜態文字版本。公開燈號會在行動期間持續循環；Guardian 可於工作人員控制台調整開始時間。",
     },
     setup: [
       "C34: 3 copies; Open Area / Fictional Incident Map display.",
-      "Do not announce a preview or identify the signal. At T+12:00 show the warning, begin the sequence at T+12:30, and provide static text at T+12:50. Players can replay, slow or stop the display; do not reveal a decoded phrase.",
+      "Do not announce a preview or identify the signal. At T+12:00 show the warning, begin the sequence at T+12:30, and provide static text at T+12:50. The public light loops automatically; Guardians may jump its start point from Staff Controls. Do not reveal a decoded phrase.",
       "If the website fails, use the static printed MORSE sequence. Do not state the decoded phrase.",
     ],
     statusChanges: [noStatusChange],

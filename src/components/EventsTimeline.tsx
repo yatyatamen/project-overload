@@ -52,6 +52,18 @@ function elapsedLabel(event: EventItem) {
   return `T+${String(event.release_minute).padStart(2, "0")}:00`;
 }
 
+function eventOrder(event: EventItem) {
+  if (event.event_code === "E16-UPDATE") return 16.5;
+  const match = event.event_code?.match(/^E(\d{2})/);
+  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+function eventNumber(event: EventItem) {
+  return event.event_code === "E16-UPDATE"
+    ? "E16 · UPDATE"
+    : event.event_code ?? "PUBLIC UPDATE";
+}
+
 function Field({
   label,
   value,
@@ -82,6 +94,7 @@ export function EventsTimeline() {
   const [staffData, setStaffData] = useState<StaffResponse | null>(null);
   const [staffError, setStaffError] = useState("");
   const [staffLoading, setStaffLoading] = useState(false);
+  const orderedEvents = events.slice().sort((left, right) => eventOrder(left) - eventOrder(right));
 
   useEffect(() => {
     let active = true;
@@ -144,7 +157,7 @@ export function EventsTimeline() {
   }
 
   return (
-    <div className="page-shell">
+    <div className="page-shell events-page">
       <header className="page-heading">
         <div>
           <span className="section-label">PUBLIC RELEASE LOG</span>
@@ -180,37 +193,41 @@ export function EventsTimeline() {
           No public events have been released yet. The feed refreshes automatically.
         </div>
       ) : (
-        <ol className="event-timeline">
-          {events.map((event, index) => {
-            const latest = index === events.length - 1;
+        <ol className="events-grid">
+          {orderedEvents.map((event, index) => {
+            const latest = index === orderedEvents.length - 1;
+            const clueIds = event.clueIds.filter((clueId) => clueId !== "C31");
+            const status = event.conditional
+              ? "CONDITIONAL UPDATE"
+              : event.event_code === "E18"
+                ? "POST-GAME RELEASED"
+                : "RELEASED";
             return (
-              <li className={`timeline-item${latest ? " is-latest" : ""}`} key={`${event.event_code ?? "update"}-${index}`}>
-                <span aria-hidden="true" className="timeline-marker" />
-                <article className="timeline-entry panel">
-                  <div className="timeline-meta">
-                    <span className="mono">{event.event_code ?? "PUBLIC UPDATE"}</span>
-                    <span className="mono">{elapsedLabel(event)}</span>
-                    {event.released_at && (
-                      <time className="mono" dateTime={event.released_at}>
-                        RELEASED {new Date(event.released_at).toLocaleTimeString()}
-                      </time>
-                    )}
-                    {event.conditional && <span className="status-badge warning">CONDITIONAL</span>}
-                    <span className={`status-badge ${latest ? "warning" : "completed"}`}>
-                      {latest ? "LATEST RELEASED" : "RELEASED"}
-                    </span>
+              <li className="event-grid-item" key={`${event.event_code ?? "update"}-${index}`}>
+                <article className={`event-card panel${latest ? " is-latest" : ""}`}>
+                  <div className="event-card-topline">
+                    <span className="event-card-number mono">{eventNumber(event)}</span>
+                    <span className="event-card-time mono">{elapsedLabel(event)}</span>
                   </div>
-                  <h2>{event.title_en}</h2>
-                  <h3>{event.title_zh}</h3>
-                  <div className="timeline-copy">
-                    <p>{event.body_en}</p>
-                    <p>{event.body_zh}</p>
+                  <h2 className="event-card-title">{event.title_en}</h2>
+                  <h3 className="event-card-title-zh" lang="zh">{event.title_zh}</h3>
+
+                  <div className="event-card-description">
+                    <span className="event-card-label">PLAYER ACTION / 玩家行動</span>
+                    <p>{event.playerActions.en}</p>
+                    <p lang="zh">{event.playerActions.zh}</p>
                   </div>
-                  <details className="mt-5 border-t border-zinc-200 pt-4">
-                    <summary className="cursor-pointer font-semibold text-emerald-900">
-                      Full player event detail / 完整玩家事件資料
-                    </summary>
-                    <div className="mt-4 grid gap-5 md:grid-cols-2">
+
+                  {clueIds.length > 0 && (
+                    <div className="event-card-evidence">
+                      <span className="event-card-label">RELEASED EVIDENCE / 已發放證物</span>
+                      <p className="mono">{clueIds.join(", ")}</p>
+                    </div>
+                  )}
+
+                  <details className="event-card-details">
+                    <summary>Full player event detail / 完整玩家事件資料</summary>
+                    <div className="event-card-detail-grid">
                       <Field
                         label="Official player announcement / 官方玩家公告"
                         value={`${event.officialAnnouncement.en}\n${event.officialAnnouncement.zh}`}
@@ -225,16 +242,10 @@ export function EventsTimeline() {
                       />
                       <Field
                         label="Released clues / 已發放線索"
-                        value={event.clueIds.length ? event.clueIds : ["No public clue release specified. / 未有指定公開線索"]}
+                        value={clueIds.length ? clueIds : ["No public clue release specified. / 未有指定公開線索"]}
                       />
-                      <Field
-                        label="Departments / 部門"
-                        value={event.departments}
-                      />
-                      <Field
-                        label="Locations / 地點"
-                        value={event.locations}
-                      />
+                      <Field label="Departments / 部門" value={event.departments} />
+                      <Field label="Locations / 地點" value={event.locations} />
                       <Field
                         label="Public status impact / 公開狀態影響"
                         value={`${event.statusImpact.en}\n${event.statusImpact.zh}`}
@@ -245,6 +256,18 @@ export function EventsTimeline() {
                       />
                     </div>
                   </details>
+
+                  <div className="event-card-status">
+                    <span className={`status-badge ${event.conditional ? "warning" : event.event_code === "E18" ? "completed" : "released"}`}>
+                      {status}
+                    </span>
+                    {latest && <span className="event-card-latest">LATEST RELEASE</span>}
+                    {event.released_at && (
+                      <time className="event-card-released-at mono" dateTime={event.released_at}>
+                        {new Date(event.released_at).toLocaleTimeString()}
+                      </time>
+                    )}
+                  </div>
                 </article>
               </li>
             );

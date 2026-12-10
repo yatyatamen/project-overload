@@ -87,7 +87,7 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
       en: "R&D and Security compare the personnel card, diary and external-support records; avoid assigning blame without evidence.",
       zh: "R&D 及 Security 比較人事卡、日記及外部支援紀錄；沒有證據前不要指認任何人。",
     },
-    clueIds: ["C02", "C13", "C33", "C47"],
+    clueIds: ["C02", "C13", "C33"],
     departments: ["R&D", "Security", "Infrastructure"],
     locations: [
       "R&D / Archive table (Room 215 or another approved table)",
@@ -97,8 +97,8 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
     ],
     statusImpact: unspecified,
     followUp: {
-      en: "C47 is released at T+10 as one of several records for later cross-department review.",
-      zh: "C47 於 T+10 發放，並與其他紀錄一同供之後跨部門檢視。",
+      en: "The released records can be compared during later cross-department review.",
+      zh: "已發放紀錄可供之後跨部門比較。",
     },
   },
   E04: {
@@ -114,8 +114,8 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
       zh: "事故紀錄新增一項此前未記錄的訊號。",
     },
     playerActions: {
-      en: "Cyber and Infrastructure compare released communications records and record any unresolved points.",
-      zh: "Cyber 與 Infrastructure 比較已發放的通訊紀錄，並記錄仍未解決的事項。",
+      en: "Cyber and Infrastructure compare released communications records and record unresolved points. The MORSE notice appears at T+12:00; the signal begins at T+12:30.",
+      zh: "Cyber 與 Infrastructure 比較已發放的通訊紀錄，並記錄仍未解決的事項。MORSE 提示於 T+12:00 顯示，訊號於 T+12:30 開始。",
     },
     clueIds: ["C34"],
     departments: ["Cyber", "Infrastructure"],
@@ -142,7 +142,7 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
       en: "R&D reviews research dates; Cyber and Infrastructure compare Relay evidence.",
       zh: "R&D 檢視研究日期；Cyber 及 Infrastructure 比較 Relay 證物。",
     },
-    clueIds: ["C03", "C05", "C35"],
+    clueIds: ["C03", "C05", "C35", "C47"],
     departments: ["R&D", "Cyber", "Infrastructure"],
     locations: ["Cyber Control table", "Infrastructure Relay table (not the Bridge)"],
     statusImpact: {
@@ -377,8 +377,8 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
       zh: "H-001 的正式索引標籤現已開放。請 R&D 解釋 H-001 的分類，Security 檢查回收授權要求。這不是解藥或樣本，請準確使用名稱。",
     },
     playerExperience: {
-      en: "The formal index record is released as physical evidence.",
-      zh: "正式索引紀錄以實體證物形式發放。",
+      en: "The formal index record is released as physical evidence after the E13 authorization cue.",
+      zh: "正式索引紀錄於 E13 授權提示後以實體證物形式發放。",
     },
     playerActions: {
       en: "R&D explains the documented classification; Security reviews the recovery-authorization requirements.",
@@ -427,8 +427,8 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
       zh: "最終展示程序啟動。請 Security 在已批准的 Final Recovery 桌開啟紅色 Evidence Box，讓玩家輪流查看紅帽及 Star Tag 的正反面。請勿拆開帽子或搜尋內部。R&D、Cyber、Infrastructure 一同把識別資料連回原始索引。Guardian 會在網站開放 Final Code 頁面，讓隊伍輸入一次 H-001 FINAL AUTHORIZATION；輸入成功後，仍要完成紙本 Preservation Form。",
     },
     playerExperience: {
-      en: "Players inspect the controlled physical display; P12 authorization opens at T+57.",
-      zh: "玩家查看受控實體展示；P12 核准於 T+57 開放。",
+      en: "Players inspect the controlled physical display; Guardian authorization enables P12 at T+57.",
+      zh: "玩家查看受控實體展示；Guardian 授權後於 T+57 開啟 P12。",
     },
     playerActions: {
       en: "Security controls the display; R&D, Cyber and Infrastructure connect identifiers to the index. Do not open the hat. Complete paper Preservation after authorization.",
@@ -489,8 +489,8 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
     locations: ["Physical Case Board and paper forms; exact room NOT SPECIFIED"],
     statusImpact: unspecified,
     followUp: {
-      en: "The staff-released outcome follows the documented physical preservation and vote rules; no online vote occurs.",
-      zh: "工作人員按已記錄的實體保存及投票規則公布結果；不設網上投票。",
+      en: "Finish by T+75. The staff-released outcome follows the documented physical preservation and vote rules; no online vote occurs.",
+      zh: "須於 T+75 前完成。工作人員按已記錄的實體保存及投票規則公布結果；不設網上投票。",
     },
   },
   E18: {
@@ -506,8 +506,8 @@ export const PUBLIC_EVENT_GUIDE: Record<EventCode, PublicEventGuideEntry> = {
       zh: "調查及投票結束後，Guardians 進行遊戲後揭示。",
     },
     playerActions: {
-      en: "Listen to the evidence-based reveal; retain uncertainty where the official story leaves questions unresolved.",
-      zh: "聆聽以證據為本的揭示；官方故事仍未解答的問題須保留為未知。",
+      en: "Stop the timer before Guardians reveal the evidence-based staff timeline; retain uncertainty where the official story leaves questions unresolved.",
+      zh: "Guardians 停止計時器後，才揭示以證據為本的工作人員時間線；官方故事仍未解答的問題須保留為未知。",
     },
     clueIds: [],
     departments: ["Guardians"],

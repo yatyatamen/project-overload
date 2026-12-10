@@ -5,6 +5,7 @@ import { recommendEnding } from "@/utils/game/ending";
 import {
   FINAL_CODE_RELEASE_SECONDS,
   GAME_DURATION_SECONDS,
+  MORSE_SIGNAL_RELEASE_SECONDS,
   getGameRuntime,
 } from "@/utils/game/runtime";
 import {
@@ -152,11 +153,22 @@ export async function GET() {
   if (!guardian) return errorResponse("Guardian access required.", 401);
 
   const runtime = await getGameRuntime();
+  const { data: morseSetting, error: morseSettingError } = runtime.board.game_started_at
+    ? await runtime.admin
+        .from("morse_signal_controls")
+        .select("start_seconds")
+        .eq("game_started_at", runtime.board.game_started_at)
+        .maybeSingle()
+    : { data: null, error: null };
+  if (morseSettingError) return errorResponse("MORSE-S1 controls could not be loaded.", 503);
+
   return NextResponse.json(
     {
       board: {
         game_state: runtime.gameState,
         elapsed_seconds: runtime.elapsedSeconds,
+        morse_signal_start_seconds:
+          morseSetting?.start_seconds ?? MORSE_SIGNAL_RELEASE_SECONDS,
       },
     },
     { headers: { "Cache-Control": "no-store" } },
@@ -253,6 +265,33 @@ export async function POST(request: Request) {
     if (error) return errorResponse(error.message || "Operation could not be ended.", 409);
     await writeAudit(admin, guardian.id, "game_ended");
     return NextResponse.json({ ok: true, result: data });
+  }
+
+  if (body.action === "seek_morse_signal") {
+    if (!isInteger(body.startSeconds, 0, GAME_DURATION_SECONDS)) {
+      return errorResponse("Choose a MORSE-S1 start time between T+00:00 and T+75:00.");
+    }
+    if (
+      !board.game_started_at ||
+      (runtime.gameState !== "ACTIVE" && runtime.gameState !== "PAUSED")
+    ) {
+      return errorResponse("MORSE-S1 can only be moved during an active or paused operation.", 409);
+    }
+
+    const { error } = await admin.from("morse_signal_controls").upsert(
+      {
+        game_started_at: board.game_started_at,
+        start_seconds: body.startSeconds,
+        updated_by: guardian.id,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "game_started_at" },
+    );
+    if (error) return errorResponse("MORSE-S1 start time could not be updated.", 503);
+    await writeAudit(admin, guardian.id, "morse_signal_seeked", {
+      startSeconds: body.startSeconds,
+    });
+    return NextResponse.json({ ok: true, startSeconds: body.startSeconds });
   }
 
   if (body.action === "update_status") {

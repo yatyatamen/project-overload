@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { EventsTimeline } from "@/components/EventsTimeline";
 
 export default function EventsPage() {
-  redirect("/#events");
+  return <EventsTimeline />;
 }

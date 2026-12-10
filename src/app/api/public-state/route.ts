@@ -7,8 +7,6 @@ import {
   FINAL_CODE_RELEASE_SECONDS,
   GAME_DURATION_SECONDS,
   MORSE_SIGNAL_RELEASE_SECONDS,
-  MORSE_TEXT_FALLBACK_SECONDS,
-  MORSE_WARNING_SECONDS,
   getGameRuntime,
 } from "@/utils/game/runtime";
 import { getReleasedEvents } from "@/utils/game/released-events";
@@ -23,6 +21,17 @@ type PublicAnnouncement = {
   releasedAt: string;
 };
 
+function isMissingMorseControlsTable(error: {
+  code?: string;
+  message: string;
+} | null) {
+  return Boolean(
+    error &&
+      ["42P01", "PGRST205"].includes(error.code ?? "") &&
+      error.message.includes("morse_signal_controls"),
+  );
+}
+
 function safeStatus(value: string | null) {
   return containsPrivateClueReference(value) ? null : value;
 }
@@ -33,6 +42,7 @@ export async function GET() {
     const [
       { data: events, error: eventsError },
       { data: controls, error: controlsError },
+      { data: morseControls, error: morseControlsError },
       { data: workflowRows, error: workflowError },
       { data: releaseStatus, error: releaseStatusError },
     ] =
@@ -47,6 +57,13 @@ export async function GET() {
           .select("final_code_override, warning_light_enabled, warning_light_triggered_at")
           .eq("id", true)
           .single(),
+        runtime.board.game_started_at
+          ? runtime.admin
+              .from("morse_signal_controls")
+              .select("start_seconds")
+              .eq("game_started_at", runtime.board.game_started_at)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
         runtime.board.game_started_at
           ? runtime.admin
               .from("public_event_feed")
@@ -67,7 +84,14 @@ export async function GET() {
           : Promise.resolve({ data: null, error: null }),
       ]);
 
-    if (eventsError || controlsError || workflowError || releaseStatusError) {
+    const morseControlWarning = isMissingMorseControlsTable(morseControlsError);
+    if (
+      eventsError ||
+      controlsError ||
+      (morseControlsError && !morseControlWarning) ||
+      workflowError ||
+      releaseStatusError
+    ) {
       return NextResponse.json(
         { error: "Public status is temporarily unavailable." },
         { status: 503, headers: { "Cache-Control": "no-store" } },
@@ -122,6 +146,10 @@ export async function GET() {
       [...eventAnnouncements, ...workflowAnnouncements]
         .sort((left, right) => Date.parse(left.releasedAt) - Date.parse(right.releasedAt))
         .at(-1) ?? null;
+    const morseSignalStartSeconds =
+      morseControlWarning
+        ? MORSE_SIGNAL_RELEASE_SECONDS
+        : morseControls?.start_seconds ?? MORSE_SIGNAL_RELEASE_SECONDS;
 
     const endingHasPrivateReference = [
       runtime.board.ending_title_en,
@@ -178,13 +206,18 @@ export async function GET() {
           runtime.elapsedSeconds >= FINAL_CODE_RELEASE_SECONDS,
         morseWarning:
           runtime.board.game_started_at !== null &&
-          runtime.elapsedSeconds >= MORSE_WARNING_SECONDS,
+          runtime.elapsedSeconds >= Math.max(0, morseSignalStartSeconds - 30),
         signalAvailable:
           runtime.board.game_started_at !== null &&
-          runtime.elapsedSeconds >= MORSE_SIGNAL_RELEASE_SECONDS,
+          runtime.elapsedSeconds >= morseSignalStartSeconds,
+        morseSignalStartSeconds,
+        morseControlWarning,
         morseTextFallbackAvailable:
           runtime.board.game_started_at !== null &&
-          runtime.elapsedSeconds >= MORSE_TEXT_FALLBACK_SECONDS,
+          runtime.elapsedSeconds >= Math.min(
+            GAME_DURATION_SECONDS,
+            morseSignalStartSeconds + 20,
+          ),
         warningLightEnabled: controls.warning_light_enabled,
         warningLightTriggeredAt: controls.warning_light_triggered_at,
         ending:
