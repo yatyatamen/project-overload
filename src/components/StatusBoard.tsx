@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { RedIndicator } from "@/components/RedIndicator";
+import type { GameState } from "@/utils/game/constants";
+import { createClient } from "@/utils/supabase/client";
+
+type BoardState = {
+  statuses: Record<string, string | null>;
+  operationStatus: { en: string; zh: string };
+  currentEventCode: string | null;
+  latestAnnouncement: {
+    titleEn: string;
+    titleZh: string;
+    bodyEn: string;
+    bodyZh: string;
+  } | null;
+  c31Status: string;
+  c31ReleasedAt: string | null;
+  morseWarning: boolean;
+  timer: { running: boolean; elapsedSeconds: number; remainingSeconds: number };
+  finalCodeOpen: boolean;
+  signalAvailable: boolean;
+  morseTextFallbackAvailable: boolean;
+  gameState: GameState;
+  ending: {
+    titleEn: string;
+    titleZh: string;
+    bodyEn: string | null;
+    bodyZh: string | null;
+  } | null;
+};
+
+const indicators = [
+  ["cityStability", "City stability", "城市穩定度"],
+  ["infectionIndex", "Infection index", "感染指數（虛構）"],
+  ["powerGrid", "Power grid", "電力系統（虛構）"],
+  ["networkIntegrity", "Network integrity", "網絡完整度（虛構）"],
+  ["publicTrust", "Public trust", "公眾信任度（虛構）"],
+  ["radiationIndex", "Radiation index", "輻射指數（虛構）"],
+] as const;
+
+function formatTime(seconds: number) {
+  const safeSeconds = Math.max(0, seconds);
+  return `${String(Math.floor(safeSeconds / 60)).padStart(2, "0")}:${String(safeSeconds % 60).padStart(2, "0")}`;
+}
+
+export function StatusBoard() {
+  const [board, setBoard] = useState<BoardState | null>(null);
+  const [error, setError] = useState("");
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      try {
+        const response = await fetch("/api/public-state", { cache: "no-store" });
+        if (!response.ok) throw new Error("Status could not be refreshed.");
+        const nextBoard = (await response.json()) as BoardState;
+        if (active) {
+          setBoard(nextBoard);
+          setUpdatedAt(new Date());
+          setError("");
+        }
+      } catch {
+        if (active) setError("Live status is temporarily unavailable.");
+      }
+    }
+
+    void refresh();
+    const refreshId = window.setInterval(() => void refresh(), 5000);
+    const supabase = createClient();
+    const channel = supabase
+      .channel("projector-public-event-feed")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "public_event_feed" },
+        () => void refresh(),
+      )
+      .subscribe();
+    const clockId = window.setInterval(() => {
+      setBoard((current) =>
+        current
+          ? {
+              ...current,
+              timer: {
+                ...current.timer,
+                elapsedSeconds: current.timer.elapsedSeconds + Number(current.timer.running),
+                remainingSeconds: Math.max(0, current.timer.remainingSeconds - Number(current.timer.running)),
+              },
+            }
+          : current,
+      );
+    }, 1000);
+    return () => {
+      active = false;
+      window.clearInterval(refreshId);
+      window.clearInterval(clockId);
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const tone =
+    board?.gameState === "ACTIVE"
+      ? "warning"
+      : board?.gameState === "COMPLETED"
+        ? "completed"
+        : "locked";
+
+  return (
+    <div className="page-shell">
+      <header className="page-heading">
+        <div>
+          <span className="section-label">LIVE MONITORING · ROOM 215</span>
+          <h2>System status</h2>
+          <p>Public operational values only. All displayed indicators are fictional game values.</p>
+        </div>
+      </header>
+
+      <section className="status-overview panel">
+        <div>
+          <span className="eyebrow">CURRENT OPERATION</span>
+          <h2>{board?.operationStatus.en ?? (error ? "UNAVAILABLE" : "CONNECTING")}</h2>
+          <p>{board?.operationStatus.zh ?? "狀態暫時無法顯示"}</p>
+        </div>
+        <div className="status-overview-right">
+          <span className={`status-badge ${tone}`}>
+            {board?.gameState ?? (error ? "UNAVAILABLE" : "CONNECTING")}
+          </span>
+          <span className="updated-note">
+            LAST UPDATE · {updatedAt ? updatedAt.toLocaleTimeString() : "WAITING"}
+          </span>
+        </div>
+      </section>
+
+      {board?.c31Status && board.c31Status !== "SEALED" && (
+        <section className="panel mt-6 border-amber-400 bg-amber-50/80">
+          <span className="section-label">CONTROLLED DISCLOSURE ALERT</span>
+          <h2 className="mt-1 text-lg font-semibold">C31 · {board.c31Status}</h2>
+          {board.c31ReleasedAt && (
+            <p className="panel-copy">Approved summary released at {new Date(board.c31ReleasedAt).toLocaleTimeString()}.</p>
+          )}
+        </section>
+      )}
+
+      <section className="overview-section">
+        <div className="section-heading-row">
+          <div>
+            <span className="section-label">SYSTEM READINGS</span>
+            <h2>Operational indicators</h2>
+          </div>
+          <span className="panel-copy">Guardian-managed fictional values · no derived percentages</span>
+        </div>
+        <div className="metric-grid status-metric-grid">
+          {indicators.map(([key, titleEn, titleZh]) => (
+            <article className="metric-panel panel status-metric" key={key}>
+              <span className="metric-name">{titleEn}</span>
+              <span className="metric-value">{board?.statuses[key] || "—"}</span>
+              <span className="metric-translation">{titleZh}</span>
+            </article>
+          ))}
+        </div>
+        <p className="panel-copy mt-3">
+          Automatic status changes are disabled. Values change only through a producer-approved, signed status table.
+        </p>
+      </section>
+
+      <div className="split-grid status-lower">
+        <section className="panel timer-panel">
+          <div>
+            <span className="section-label">SHARED OPERATION TIMER</span>
+            <p className="timer-value mono">
+              {board ? formatTime(board.timer.elapsedSeconds) : "--:--"}
+            </p>
+            <p className="panel-copy">
+              {board?.timer.running
+                ? "Elapsed time · timer running"
+                : board?.gameState === "PAUSED"
+                  ? "Elapsed time · paused"
+                  : "Elapsed time · operation not running"}
+            </p>
+          </div>
+          <div className="timer-remaining">
+            <span className="eyebrow">TIME REMAINING</span>
+            <strong className="mono">{board ? formatTime(board.timer.remainingSeconds) : "--:--"}</strong>
+          </div>
+        </section>
+
+        <section className="panel status-event-panel">
+          <span className="section-label">LATEST PUBLIC EVENT</span>
+          <strong className="event-code mono">{board?.currentEventCode ?? "NO RELEASED EVENT"}</strong>
+          {board?.latestAnnouncement ? (
+            <>
+              <h2>{board.latestAnnouncement.titleEn}</h2>
+              <p>{board.latestAnnouncement.bodyEn}</p>
+            </>
+          ) : (
+            <p className="panel-copy">No event has been released to the public feed yet.</p>
+          )}
+          <Link className="text-link" href="#events">View released event log ↗</Link>
+        </section>
+      </div>
+
+      {board?.ending && (
+        <section className="panel ending-panel">
+          <span className="section-label">GUARDIAN-RELEASED OUTCOME</span>
+          <h2>{board.ending.titleEn} / {board.ending.titleZh}</h2>
+          {board.ending.bodyEn && <p>{board.ending.bodyEn}</p>}
+          {board.ending.bodyZh && <p>{board.ending.bodyZh}</p>}
+        </section>
+      )}
+
+      {error && <p className="error-state" role="status">{error}</p>}
+      {board?.morseWarning && (
+        <section className="panel mt-5" aria-label="MORSE-S1 signal">
+          <span className="section-label">MORSE-S1 · FICTIONAL SIGNAL</span>
+          <RedIndicator
+            gameState={board.gameState}
+            morseWarning={board.morseWarning}
+            signalAvailable={board.signalAvailable}
+            textFallbackAvailable={board.morseTextFallbackAvailable}
+          />
+          <p className="panel-copy mt-2">
+            Static Morse characters are provided as an accessibility alternative. No decoded phrase is shown.
+          </p>
+        </section>
+      )}
+      {board?.finalCodeOpen && (
+        <div className="status-final-link">
+          <Link className="primary-action" href="#final-code">Open H-001 authorization ↗</Link>
+        </div>
+      )}
+      <p className="fictional-note">
+        All indicators are fictional game values and do not describe actual venue conditions.
+      </p>
+    </div>
+  );
+}

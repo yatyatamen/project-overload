@@ -42,6 +42,7 @@ async function DashboardContent() {
           ["Case Board", "/case-board"],
           ["Findings", "/findings"],
           ["Events", "/events"],
+          ["Morse Signal", "/morse-code"],
           ["Help & Safety", "/help"],
         ].map(([label, href]) => (
           <a

@@ -1,0 +1,157 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+
+type Availability = "checking" | "locked" | "open" | "unavailable";
+
+export function FinalCodeTerminal() {
+  const [availability, setAvailability] = useState<Availability>("checking");
+  const [code, setCode] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      try {
+        const response = await fetch("/api/final-code", { cache: "no-store" });
+        if (active) {
+          setAvailability(response.ok ? "open" : response.status === 404 ? "locked" : "unavailable");
+        }
+      } catch {
+        if (active) setAvailability("unavailable");
+      }
+    }
+
+    void refresh();
+    const timerId = window.setInterval(() => void refresh(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timerId);
+    };
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/final-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const result = (await response.json()) as {
+        succeeded?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (result.succeeded) {
+        setAuthorized(true);
+        return;
+      }
+      setMessage(result.message ?? result.error ?? "Submission could not be processed.");
+    } catch {
+      setMessage("Submission could not be processed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="page-shell">
+      <header className="page-heading">
+        <div>
+          <span className="section-label">RESTRICTED AUTHORIZATION TERMINAL</span>
+          <h2>H-001 final authorization</h2>
+          <p>Authorization is one step in the final recovery process. A successful submission is not a victory or final decision.</p>
+        </div>
+        <span className={`status-badge ${availability === "open" ? "warning" : "locked"}`}>
+          {availability === "open" ? "INPUT ENABLED" : availability === "unavailable" ? "SYSTEM UNAVAILABLE" : "LOCKED"}
+        </span>
+      </header>
+
+      <section className="authorization-terminal panel">
+        <div className="terminal-heading">
+          <span className="terminal-mark">HTW / SECURE</span>
+          <span className="mono">AUTH · H-001</span>
+        </div>
+        {authorized ? (
+          <div className="terminal-state">
+            <span className="eyebrow">AUTHORIZATION ACCEPTED</span>
+            <h2>Recovery stage authorized.</h2>
+            <p>
+              Final authorization code verified. Complete the physical preservation process and final decision separately.
+            </p>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-left">
+              <li>Place C10 in the paper Final Case Report.</li>
+              <li>Link the front and reverse of C24 to C10.</li>
+              <li>Complete Red Evidence Box chain-of-custody; retain UNKNOWN fields.</li>
+              <li>Obtain signatures from three different departments by T+68.</li>
+            </ul>
+            <p className="mt-4">Authorization is recorded; this is not a win or final decision.</p>
+          </div>
+        ) : availability === "open" ? (
+          <>
+            <div className="terminal-prompt">
+              <span className="terminal-dot" />
+              <div>
+                <span className="eyebrow">AUTHORIZATION CHANNEL</span>
+                <h2>Enter the team authorization code</h2>
+              </div>
+            </div>
+            <form className="authorization-form" onSubmit={submit}>
+              <label className="sr-only" htmlFor="final-code">Final authorization code</label>
+              <input
+                autoComplete="off"
+                disabled={loading}
+                id="final-code"
+                maxLength={200}
+                onChange={(event) => setCode(event.target.value)}
+                placeholder="ENTER AUTHORIZATION"
+                required
+                value={code}
+              />
+              <button className="primary-action" disabled={loading} type="submit">
+                {loading ? "VERIFYING…" : "SUBMIT AUTHORIZATION"}
+              </button>
+            </form>
+          </>
+        ) : (
+          <div className={availability === "unavailable" ? "terminal-state error-state" : "terminal-state"}>
+            <span className="eyebrow">SYSTEM RESPONSE</span>
+            <h2>
+              {availability === "checking"
+                ? "Checking authorization window"
+                : availability === "unavailable"
+                  ? "Availability cannot be confirmed"
+                  : "Authorization channel locked"}
+            </h2>
+            <p>
+              {availability === "locked"
+                ? "The final-code service will determine availability from the official game timer. No code input is available while locked."
+                : availability === "unavailable"
+                  ? "The service could not verify the release state. Input remains unavailable; retry after connectivity is restored."
+                  : "Verifying the official release state…"}
+            </p>
+          </div>
+        )}
+
+        {message && (
+          <p className="terminal-response" role="status">
+            {message}
+          </p>
+        )}
+        <div className="terminal-footer">
+          <span>NO PLAYER BALLOT OR ENDING DECISION IS RECORDED HERE</span>
+          <span>H-001 AUTHORIZATION ONLY</span>
+        </div>
+      </section>
+
+      <p className="panel-copy final-code-note">
+        This terminal accepts the configured final authorization only and records the result for Guardian review. Paper-only checks remain Guardian-managed.
+      </p>
+    </div>
+  );
+}
