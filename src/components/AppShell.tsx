@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 
 const navigation = [
   { href: "/", label: "Overview", code: "01" },
-  { href: "/#secure-access", label: "Secure access", code: "02" },
+  { href: "/login", label: "Secure access", code: "02" },
 ];
 
 const guardianNavigation = [
@@ -73,7 +73,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <span className="nav-code">{item.code}</span>
                 <span>{item.label}</span>
-                {item.href === "/#secure-access" && <span className="nav-lock" aria-label="Restricted">LOCK</span>}
               </Link>
             );
           })}

@@ -10,7 +10,7 @@ type AdminData = {
     elapsed_seconds: number;
   };
 };
-type GameAction = "start_game" | "pause_game" | "resume_game" | "end_game";
+type GameAction = "start_game" | "restart_game" | "pause_game" | "resume_game" | "end_game";
 
 function isGameState(value: unknown): value is GameState {
   return ["READY", "ACTIVE", "PAUSED", "STOPPED", "COMPLETED"].includes(String(value));
@@ -105,7 +105,14 @@ export function AdminConsole() {
   const elapsedMinutes = Math.floor((data?.board.elapsed_seconds ?? 0) / 60);
   const canStop = state === "ACTIVE";
   const canEnd = state === "ACTIVE" || state === "PAUSED" || state === "STOPPED";
-  const startAction = state === "PAUSED" ? "resume_game" : "start_game";
+  const startAction =
+    state === "PAUSED" ? "resume_game" : state === "COMPLETED" ? "restart_game" : "start_game";
+  const startLabel = state === "COMPLETED" ? "RESET & START" : "START";
+  const startConfirmation = state === "PAUSED"
+    ? "Resume the operation timer?"
+    : state === "COMPLETED"
+      ? "Reset the completed operation and start a fresh operation?"
+      : "Start the scheduled operation now?";
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
@@ -134,20 +141,22 @@ export function AdminConsole() {
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               className="rounded-lg bg-emerald-800 px-5 py-3 font-semibold text-white disabled:opacity-50"
-              disabled={busy || (state !== "READY" && state !== "PAUSED")}
+              disabled={busy || (state !== "READY" && state !== "PAUSED" && state !== "COMPLETED")}
               onClick={() => {
-                if (window.confirm(state === "PAUSED" ? "Resume the operation timer?" : "Start the scheduled operation now?")) {
+                if (window.confirm(startConfirmation)) {
                   void perform(
                     startAction,
                     state === "PAUSED"
                       ? "Operation resumed. Events continue on schedule."
-                      : "Operation started. Events will release on schedule.",
+                      : state === "COMPLETED"
+                        ? "Operation reset and restarted. Events will release on schedule."
+                        : "Operation started. Events will release on schedule.",
                   );
                 }
               }}
               type="button"
             >
-              START
+              {startLabel}
             </button>
             <button
               className="rounded-lg border border-amber-400 px-5 py-3 font-semibold text-amber-900 disabled:opacity-50"

@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 
 type Availability = "checking" | "locked" | "open" | "unavailable";
 
-export function FinalCodeTerminal() {
+export function FinalCodeTerminal({ compact = false }: { compact?: boolean }) {
   const [availability, setAvailability] = useState<Availability>("checking");
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
@@ -57,6 +57,53 @@ export function FinalCodeTerminal() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (compact) {
+    const status =
+      availability === "open"
+        ? "INPUT OPEN"
+        : availability === "unavailable"
+          ? "UNAVAILABLE"
+          : availability === "checking"
+            ? "CHECKING"
+            : "LOCKED";
+
+    return (
+      <section aria-label="Final code entry" className="compact-final-code">
+        <div className="compact-final-code-heading">
+          <h2>FINAL CODE · H-001</h2>
+          <span className={`status-badge ${availability === "open" ? "warning" : "locked"}`}>
+            {status}
+          </span>
+        </div>
+        {authorized ? (
+          <p className="compact-final-code-response" role="status">AUTHORIZED</p>
+        ) : availability === "open" ? (
+          <form className="compact-final-code-form" onSubmit={submit}>
+            <label className="sr-only" htmlFor="final-code-compact">Final authorization code</label>
+            <input
+              autoComplete="off"
+              disabled={loading}
+              id="final-code-compact"
+              maxLength={200}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="ENTER FINAL CODE"
+              required
+              value={code}
+            />
+            <button className="primary-action" disabled={loading} type="submit">
+              {loading ? "VERIFYING…" : "SUBMIT"}
+            </button>
+          </form>
+        ) : (
+          <p className="compact-final-code-response" role="status">
+            {availability === "unavailable" ? "SERVICE UNAVAILABLE" : "ENTRY LOCKED"}
+          </p>
+        )}
+        {message && <p className="compact-final-code-message" role="status">{message}</p>}
+      </section>
+    );
   }
 
   return (

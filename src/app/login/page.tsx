@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { AccessCodeForm } from "@/components/AccessCodeForm";
 
 export default function LoginPage() {
-  redirect("/#secure-access");
+  return <AccessCodeForm />;
 }

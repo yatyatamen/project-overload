@@ -186,6 +186,7 @@ export async function POST(request: Request) {
 
   const gameActions: Record<string, string> = {
     start_game: "start",
+    restart_game: "start",
     pause_game: "pause",
     resume_game: "resume",
     reset_game: "reset",
@@ -197,7 +198,12 @@ export async function POST(request: Request) {
       ? gameActions[body.action]
       : null;
   if (typeof body.action === "string" && gameControlAction) {
-    if (body.action === "start_game") {
+    const restartingCompletedGame = body.action === "restart_game";
+    if (restartingCompletedGame && runtime.gameState !== "COMPLETED") {
+      return errorResponse("Only a completed operation can be restarted.", 409);
+    }
+
+    if (body.action === "start_game" || restartingCompletedGame) {
       const preparationError = await prepareCanonicalEventSchedule(admin);
       if (preparationError) {
         return errorResponse("The built-in bilingual event schedule could not be prepared.", 503);
@@ -212,6 +218,16 @@ export async function POST(request: Request) {
       }
     }
 
+    if (restartingCompletedGame) {
+      const { error: resetError } = await admin.rpc("guardian_control_game", {
+        p_action: "reset",
+      });
+      if (resetError) {
+        return errorResponse(resetError.message || "The completed operation could not be reset.", 409);
+      }
+      await writeAudit(admin, guardian.id, "game_reset");
+    }
+
     const { data, error } = await admin.rpc("guardian_control_game", {
       p_action: gameControlAction,
     });
@@ -221,6 +237,7 @@ export async function POST(request: Request) {
 
     const auditActions: Record<string, string> = {
       start_game: "game_started",
+      restart_game: "game_started",
       pause_game: "game_paused",
       resume_game: "game_resumed",
       reset_game: "game_reset",

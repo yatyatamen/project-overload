@@ -46,7 +46,7 @@ function formatTime(seconds: number) {
   return `${String(Math.floor(safeSeconds / 60)).padStart(2, "0")}:${String(safeSeconds % 60).padStart(2, "0")}`;
 }
 
-export function StatusBoard() {
+export function StatusBoard({ compact = false }: { compact?: boolean }) {
   const [board, setBoard] = useState<BoardState | null>(null);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -107,6 +107,50 @@ export function StatusBoard() {
       : board?.gameState === "COMPLETED"
         ? "completed"
         : "locked";
+
+  if (compact) {
+    return (
+      <div className="compact-live-board" aria-label="Live operation">
+        <section className="compact-clock panel">
+          <span className="compact-panel-label">TIME REMAINING</span>
+          <strong className="compact-clock-value mono">
+            {board ? formatTime(board.timer.remainingSeconds) : "--:--"}
+          </strong>
+          <span className="compact-clock-state">
+            {board?.gameState ?? (error ? "UNAVAILABLE" : "CONNECTING")}
+            {board?.timer.running && ` · T+${formatTime(board.timer.elapsedSeconds)}`}
+          </span>
+        </section>
+
+        <section aria-label="Newest event" className="compact-latest-event panel">
+          <span className="compact-panel-label">NEWEST EVENT</span>
+          {board?.latestAnnouncement ? (
+            <>
+              <span className="compact-event-code mono">{board.currentEventCode ?? "PUBLIC UPDATE"}</span>
+              <h2>{board.latestAnnouncement.titleEn}</h2>
+              <h3>{board.latestAnnouncement.titleZh}</h3>
+              <p>{board.latestAnnouncement.bodyEn}</p>
+            </>
+          ) : (
+            <p className="compact-event-empty">
+              {error ? "EVENT FEED UNAVAILABLE" : "NO RELEASED EVENT"}
+            </p>
+          )}
+        </section>
+
+        <section aria-label="Morse signal" className="compact-morse panel">
+          <span className="compact-panel-label">MORSE-S1</span>
+          <RedIndicator
+            gameState={board?.gameState ?? "READY"}
+            morseWarning={board?.morseWarning ?? false}
+            signalAvailable={board?.signalAvailable ?? false}
+            textFallbackAvailable={board?.morseTextFallbackAvailable ?? false}
+          />
+        </section>
+        {error && <p className="compact-live-error" role="status">{error}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="page-shell">

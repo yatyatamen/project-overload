@@ -2552,3 +2552,330 @@ select:focus-visible {
     animation: none;
   }
 }
+
+.compact-overview {
+  display: grid;
+  gap: 12px;
+}
+
+.compact-overview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  color: #a8c8b3;
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.compact-overview-heading h1 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.compact-overview-heading span {
+  color: var(--muted);
+}
+
+.compact-live-board {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.compact-lower-grid {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 12px;
+}
+
+.compact-clock,
+.compact-latest-event,
+.compact-morse,
+.compact-departments,
+.compact-final-code {
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(12px, 1.5vw, 22px);
+}
+
+.compact-clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.compact-panel-label {
+  color: #a8c8b3;
+  font-family: var(--font-mono), monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+}
+
+.compact-clock-value {
+  display: block;
+  margin: 8px 0;
+  color: #f0f1f2;
+  font-size: clamp(58px, 8vw, 108px);
+  font-weight: 500;
+  letter-spacing: -0.09em;
+  line-height: 1;
+}
+
+.compact-clock-state,
+.compact-event-code {
+  color: var(--muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.compact-latest-event {
+  overflow: hidden;
+}
+
+.compact-event-code {
+  display: block;
+  margin-top: 14px;
+  color: #e1b56f;
+}
+
+.compact-latest-event h2 {
+  margin: 7px 0 0;
+  font-size: clamp(17px, 1.7vw, 24px);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.compact-latest-event h3 {
+  margin: 4px 0 0;
+  color: #aeb8c0;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.compact-latest-event > p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 10px 0 0;
+  color: #c1c8ce;
+  font-size: 11px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.compact-latest-event > .compact-event-empty {
+  margin-top: 18px;
+  color: var(--muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+}
+
+.compact-morse {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.compact-morse .signal-controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.compact-morse .signal-controls > div {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.compact-morse .signal-light {
+  width: clamp(48px, 5vw, 72px);
+  height: clamp(48px, 5vw, 72px);
+  flex: 0 0 auto;
+  margin: 5px 0 12px;
+}
+
+.compact-morse .secondary-action {
+  min-height: 31px;
+  padding-inline: 9px;
+  font-size: 9px;
+}
+
+.compact-morse .panel-copy {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.compact-live-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #eb8c8c;
+  font-size: 10px;
+}
+
+.compact-departments {
+  border: 1px solid var(--border);
+  background: linear-gradient(145deg, rgba(29, 36, 44, 0.68), rgba(23, 28, 34, 0.92));
+}
+
+.compact-department-grid {
+  display: grid;
+  height: calc(100% - 18px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.compact-department {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: rgba(9, 11, 13, 0.32);
+}
+
+.compact-department > span:first-child {
+  color: #a7cfb4;
+  font-size: 9px;
+}
+
+.compact-department strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.compact-department > span:last-child {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.compact-final-code {
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(90deg, rgba(49, 91, 73, 0.04) 1px, transparent 1px),
+    linear-gradient(rgba(49, 91, 73, 0.035) 1px, transparent 1px),
+    #11151a;
+  background-size: 20px 20px;
+}
+
+.compact-final-code-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.compact-final-code-heading h2 {
+  margin: 0;
+  color: #a8c8b3;
+  font-family: var(--font-mono), monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.compact-final-code .status-badge {
+  padding: 4px 6px;
+  font-size: 7px;
+}
+
+.compact-final-code-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.compact-final-code-form input {
+  min-width: 0;
+  min-height: 46px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+}
+
+.compact-final-code-form .primary-action {
+  min-height: 46px;
+}
+
+.compact-final-code-response {
+  margin: 20px 0 0;
+  color: #c1c8ce;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.compact-final-code-message {
+  margin: 8px 0 0;
+  color: #e4c690;
+  font-size: 10px;
+}
+
+@media (min-width: 1100px) and (min-height: 640px) {
+  .app-workspace:has(.compact-overview) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    padding: 16px 24px;
+  }
+
+  .compact-overview {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: 28px minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+
+  .compact-live-board {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr) minmax(180px, 0.75fr);
+  }
+
+  .compact-final-code {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 1099px) {
+  .compact-overview {
+    grid-template-rows: auto auto auto;
+  }
+
+  .compact-lower-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .compact-live-board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+
+  .compact-morse {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .compact-live-board {
+    grid-template-columns: 1fr;
+  }
+
+  .compact-morse {
+    grid-column: auto;
+  }
+
+  .compact-clock-value {
+    font-size: clamp(58px, 17vw, 84px);
+  }
+}
