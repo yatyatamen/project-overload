@@ -53,7 +53,9 @@ export function AdminConsole() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [operationTimeSeconds, setOperationTimeSeconds] = useState(0);
   const [morseStartSeconds, setMorseStartSeconds] = useState(MORSE_SIGNAL_RELEASE_SECONDS);
+  const operationTimeChanged = useRef(false);
   const morseStartChanged = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -62,6 +64,9 @@ export function AdminConsole() {
     if (!response.ok) throw new Error(errorMessage(result, "Staff controls could not be loaded."));
     if (!isAdminData(result)) throw new Error("Staff controls returned invalid operation status.");
     setData(result);
+    if (!operationTimeChanged.current) {
+      setOperationTimeSeconds(result.board.elapsed_seconds);
+    }
     if (!morseStartChanged.current) {
       setMorseStartSeconds(result.board.morse_signal_start_seconds);
     }
@@ -131,6 +136,32 @@ export function AdminConsole() {
     }
   }
 
+  async function seekOperationTime(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "seek_operation_time",
+          elapsedSeconds: operationTimeSeconds,
+        }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) throw new Error(errorMessage(result, "Operation time could not be changed."));
+      operationTimeChanged.current = false;
+      await refresh();
+      setNotice(`Operation time advanced to T+${formatTime(operationTimeSeconds)}. Unreleased events move with the clock.`);
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Operation time could not be changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     try {
       const response = await fetch("/api/restricted-access/logout", { method: "POST" });
@@ -145,6 +176,7 @@ export function AdminConsole() {
   const elapsedMinutes = Math.floor((data?.board.elapsed_seconds ?? 0) / 60);
   const canStop = state === "ACTIVE";
   const canEnd = state === "ACTIVE" || state === "PAUSED" || state === "STOPPED";
+  const canSeekOperationTime = state === "ACTIVE" || state === "PAUSED";
   const canSeekMorse = state === "ACTIVE" || state === "PAUSED";
   const startAction =
     state === "PAUSED" ? "resume_game" : state === "COMPLETED" ? "restart_game" : "start_game";
@@ -226,6 +258,42 @@ export function AdminConsole() {
           </div>
         </section>
       )}
+
+      <section className="mt-6 rounded-xl border border-zinc-200 p-6">
+        <h2 className="text-lg font-semibold">Operation timing</h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          Advance the shared clock to move every unreleased event together. Released events stay unchanged; the clock cannot be moved backward.
+        </p>
+        <form className="mt-4 grid gap-3" onSubmit={seekOperationTime}>
+          <label className="grid gap-2 text-sm font-medium" htmlFor="operation-time">
+            <span>Advance to T+{formatTime(operationTimeSeconds)}</span>
+            <input
+              disabled={busy || !canSeekOperationTime}
+              id="operation-time"
+              max={GAME_DURATION_SECONDS}
+              min={0}
+              onChange={(event) => {
+                operationTimeChanged.current = true;
+                setOperationTimeSeconds(Number(event.target.value));
+              }}
+              step={1}
+              type="range"
+              value={operationTimeSeconds}
+            />
+          </label>
+          <button
+            className="w-fit rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+            disabled={
+              busy ||
+              !canSeekOperationTime ||
+              operationTimeSeconds < (data?.board.elapsed_seconds ?? 0)
+            }
+            type="submit"
+          >
+            {busy ? "UPDATING…" : "ADVANCE OPERATION TIME"}
+          </button>
+        </form>
+      </section>
 
       <section className="mt-6 rounded-xl border border-zinc-200 p-6">
         <h2 className="text-lg font-semibold">MORSE-S1 timing</h2>

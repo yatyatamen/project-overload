@@ -39,13 +39,11 @@ export function RedIndicator({
   gameState,
   morseWarning,
   signalAvailable,
-  signalStartSeconds,
   textFallbackAvailable,
 }: {
   gameState: GameState;
   morseWarning: boolean;
   signalAvailable: boolean;
-  signalStartSeconds: number;
   textFallbackAvailable: boolean;
 }) {
   const [lightOn, setLightOn] = useState(false);
@@ -82,7 +80,7 @@ export function RedIndicator({
       if (timeout !== undefined) window.clearTimeout(timeout);
       setLightOn(false);
     };
-  }, [canPlay, released, signalStartSeconds]);
+  }, [canPlay, released]);
 
   return (
     <div className="signal-display" aria-label="MORSE-S1 signal">

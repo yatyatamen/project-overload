@@ -267,6 +267,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, result: data });
   }
 
+  if (body.action === "seek_operation_time") {
+    if (!isInteger(body.elapsedSeconds, 0, GAME_DURATION_SECONDS)) {
+      return errorResponse("Choose an operation time between T+00:00 and T+75:00.");
+    }
+    if (
+      !board.game_started_at ||
+      (runtime.gameState !== "ACTIVE" && runtime.gameState !== "PAUSED")
+    ) {
+      return errorResponse("Operation time can only be advanced during an active or paused operation.", 409);
+    }
+
+    const { data, error } = await admin.rpc("guardian_seek_operation_time", {
+      p_elapsed_seconds: body.elapsedSeconds,
+    });
+    if (error) return errorResponse(error.message || "Operation time could not be changed.", 409);
+    await writeAudit(admin, guardian.id, "operation_time_advanced", {
+      fromSeconds: runtime.elapsedSeconds,
+      toSeconds: body.elapsedSeconds,
+    });
+    return NextResponse.json({ ok: true, elapsedSeconds: data });
+  }
+
   if (body.action === "seek_morse_signal") {
     if (!isInteger(body.startSeconds, 0, GAME_DURATION_SECONDS)) {
       return errorResponse("Choose a MORSE-S1 start time between T+00:00 and T+75:00.");

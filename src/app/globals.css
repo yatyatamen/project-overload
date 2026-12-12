@@ -1371,11 +1371,8 @@
   }
 
   .events-grid {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 18px;
+    column-count: 3;
+    column-gap: 18px;
     width: 100%;
     max-width: 1200px;
     margin: 0 auto;
@@ -1384,8 +1381,12 @@
   }
 
   .event-grid-item {
-    display: flex;
+    display: inline-block;
     min-width: 0;
+    width: 100%;
+    margin-bottom: 18px;
+    break-inside: avoid;
+    vertical-align: top;
   }
 
   .event-card {
@@ -1536,13 +1537,13 @@
 
   @media (max-width: 1199px) {
     .events-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-count: 2;
     }
   }
 
   @media (max-width: 767px) {
     .events-grid {
-      grid-template-columns: minmax(0, 1fr);
+      column-count: 1;
     }
   }
 
@@ -2875,6 +2876,14 @@
     overflow-wrap: anywhere;
   }
 
+  .compact-event-detail ul {
+    margin: 4px 0 0;
+    padding-left: 16px;
+    color: #c1c8ce;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
   .compact-event-detail-label {
     display: block;
     color: #87939e;
@@ -2889,6 +2898,14 @@
     font-size: 10px;
     line-height: 1.4;
     overflow-wrap: anywhere;
+  }
+
+  .compact-event-detail p[lang="zh"] {
+    color: var(--muted);
+  }
+
+  .compact-event-detail p + p {
+    margin-top: 5px;
   }
 
   .compact-event-status {
@@ -3095,11 +3112,69 @@
       width: 100%;
       height: 100%;
       min-height: 0;
-      grid-template-rows: 28px minmax(0, 1.8fr) minmax(150px, 0.7fr);
+      grid-template-columns: minmax(250px, 0.7fr) minmax(0, 1.4fr);
+      grid-template-rows:
+        28px
+        minmax(90px, 0.7fr)
+        minmax(80px, 0.65fr)
+        minmax(120px, 1fr)
+        minmax(130px, 1.1fr);
+      grid-template-areas:
+        "heading heading"
+        "clock event"
+        "morse event"
+        "departments event"
+        "finalcode event";
+      gap: 10px;
+    }
+
+    .compact-overview-heading {
+      grid-area: heading;
+    }
+
+    .compact-live-board,
+    .compact-lower-grid {
+      display: contents;
+    }
+
+    .compact-clock {
+      grid-area: clock;
+    }
+
+    .compact-morse {
+      grid-area: morse;
+    }
+
+    .compact-departments {
+      grid-area: departments;
+    }
+
+    .compact-final-code {
+      grid-area: finalcode;
     }
 
     .compact-latest-event {
+      grid-area: event;
       overflow: visible;
+    }
+
+    .compact-event-details-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .compact-event-detail {
+      padding: 6px 7px;
+    }
+
+    .compact-event-detail-label {
+      font-size: 7px;
+    }
+
+    .compact-event-detail p,
+    .compact-event-detail ul {
+      font-size: 9px;
+      line-height: 1.3;
     }
 
     .compact-lower-grid {
@@ -3134,7 +3209,6 @@
     .compact-latest-event {
       grid-column: 1 / -1;
       grid-row: auto;
-      overflow-y: auto;
     }
 
     .compact-morse {

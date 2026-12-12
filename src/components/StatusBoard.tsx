@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RedIndicator } from "@/components/RedIndicator";
 import {
-  MORSE_SIGNAL_RELEASE_SECONDS,
+  GAME_DURATION_SECONDS,
   type GameState,
 } from "@/utils/game/constants";
 import { createClient } from "@/utils/supabase/client";
@@ -42,12 +42,42 @@ type OverviewEvent = {
   release_minute: number | null;
   title_en: string;
   title_zh: string;
+  body_en: string;
+  body_zh: string;
+  officialAnnouncement: { en: string; zh: string };
+  playerExperience: { en: string; zh: string };
   playerActions: { en: string; zh: string };
   clueIds: string[];
   departments: string[];
   locations: string[];
+  statusImpact: { en: string; zh: string };
+  followUp: { en: string; zh: string };
   conditional?: boolean;
 };
+
+function OverviewEventDetail({
+  label,
+  value,
+  translation,
+}: {
+  label: string;
+  value: string | string[];
+  translation?: string;
+}) {
+  return (
+    <section className="compact-event-detail">
+      <span className="compact-event-detail-label">{label}</span>
+      {Array.isArray(value) ? (
+        <ul>
+          {value.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
+        </ul>
+      ) : (
+        <p>{value}</p>
+      )}
+      {translation && <p lang="zh">{translation}</p>}
+    </section>
+  );
+}
 
 const indicators = [
   ["cityStability", "City stability", "城市穩定度"],
@@ -138,18 +168,34 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
       )
       .subscribe();
     const clockId = window.setInterval(() => {
-      setBoard((current) =>
-        current
-          ? {
-              ...current,
-              timer: {
-                ...current.timer,
-                elapsedSeconds: current.timer.elapsedSeconds + Number(current.timer.running),
-                remainingSeconds: Math.max(0, current.timer.remainingSeconds - Number(current.timer.running)),
-              },
-            }
-          : current,
-      );
+      setBoard((current) => {
+        if (!current) return current;
+
+        const elapsedSeconds =
+          current.timer.elapsedSeconds + Number(current.timer.running);
+        const signalStartSeconds = current.morseSignalStartSeconds;
+        const textFallbackSeconds = Math.min(
+          GAME_DURATION_SECONDS,
+          signalStartSeconds + 20,
+        );
+
+        return {
+          ...current,
+          timer: {
+            ...current.timer,
+            elapsedSeconds,
+            remainingSeconds: Math.max(
+              0,
+              current.timer.remainingSeconds - Number(current.timer.running),
+            ),
+          },
+          morseWarning:
+            elapsedSeconds >= Math.max(0, signalStartSeconds - 30),
+          signalAvailable: elapsedSeconds >= signalStartSeconds,
+          morseTextFallbackAvailable:
+            elapsedSeconds >= textFallbackSeconds,
+        };
+      });
     }, 1000);
     return () => {
       active = false;
@@ -208,30 +254,52 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
                 <h3 lang="zh">{latestEvent.title_zh}</h3>
               </div>
               <div className="compact-event-details-grid">
-                <section className="compact-event-detail">
-                  <span className="compact-event-detail-label">SHORT DESCRIPTION / 行動簡介</span>
-                  <p>{latestEvent.playerActions.en}</p>
-                </section>
-                <section className="compact-event-detail">
-                  <span className="compact-event-detail-label">DEPARTMENT / 部門</span>
-                  <p>{latestEvent.departments.join(" · ") || "NOT SPECIFIED"}</p>
-                </section>
-                <section className="compact-event-detail">
-                  <span className="compact-event-detail-label">PLACE / 地點</span>
-                  <p>
-                    {latestEvent.locations[0] ?? "NOT SPECIFIED"}
-                    {latestEvent.locations.length > 1 && ` · +${latestEvent.locations.length - 1} more`}
-                  </p>
-                </section>
-                <section className="compact-event-detail">
-                  <span className="compact-event-detail-label">EVIDENCE / 已發放證物</span>
-                  <p>
-                    {latestEvent.clueIds.filter((clueId) => clueId !== "C31").join(", ") ||
-                      (latestEvent.event_code === "E12"
-                        ? "Status Board · paper prompt"
-                        : "No evidence IDs")}
-                  </p>
-                </section>
+                <OverviewEventDetail
+                  label="RELEASED EVENT MESSAGE / 已發布事件訊息"
+                  value={latestEvent.body_en}
+                  translation={latestEvent.body_zh}
+                />
+                <OverviewEventDetail
+                  label="OFFICIAL ANNOUNCEMENT / 官方公告"
+                  value={latestEvent.officialAnnouncement.en}
+                  translation={latestEvent.officialAnnouncement.zh}
+                />
+                <OverviewEventDetail
+                  label="PLAYER EXPERIENCE / 玩家體驗"
+                  value={latestEvent.playerExperience.en}
+                  translation={latestEvent.playerExperience.zh}
+                />
+                <OverviewEventDetail
+                  label="PLAYER ACTIONS / 玩家行動"
+                  value={latestEvent.playerActions.en}
+                  translation={latestEvent.playerActions.zh}
+                />
+                <OverviewEventDetail
+                  label="RELEASED EVIDENCE / 已發放證物"
+                  value={
+                    latestEvent.clueIds.filter((clueId) => clueId !== "C31").length > 0
+                      ? latestEvent.clueIds.filter((clueId) => clueId !== "C31")
+                      : [latestEvent.event_code === "E12" ? "Status Board · paper prompt" : "No evidence IDs"]
+                  }
+                />
+                <OverviewEventDetail
+                  label="DEPARTMENTS / 部門"
+                  value={latestEvent.departments.length ? latestEvent.departments : ["NOT SPECIFIED"]}
+                />
+                <OverviewEventDetail
+                  label="LOCATIONS / 地點"
+                  value={latestEvent.locations.length ? latestEvent.locations : ["NOT SPECIFIED"]}
+                />
+                <OverviewEventDetail
+                  label="PUBLIC STATUS IMPACT / 公開狀態影響"
+                  value={latestEvent.statusImpact.en}
+                  translation={latestEvent.statusImpact.zh}
+                />
+                <OverviewEventDetail
+                  label="FOLLOW-UP / 後續連結"
+                  value={latestEvent.followUp.en}
+                  translation={latestEvent.followUp.zh}
+                />
               </div>
             </article>
           ) : (
@@ -247,7 +315,6 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
             gameState={board?.gameState ?? "READY"}
             morseWarning={board?.morseWarning ?? false}
             signalAvailable={board?.signalAvailable ?? false}
-            signalStartSeconds={board?.morseSignalStartSeconds ?? MORSE_SIGNAL_RELEASE_SECONDS}
             textFallbackAvailable={board?.morseTextFallbackAvailable ?? false}
           />
           {board?.morseControlWarning && (
@@ -371,7 +438,6 @@ export function StatusBoard({ compact = false }: { compact?: boolean }) {
             gameState={board.gameState}
             morseWarning={board.morseWarning}
             signalAvailable={board.signalAvailable}
-            signalStartSeconds={board.morseSignalStartSeconds}
             textFallbackAvailable={board.morseTextFallbackAvailable}
           />
           {board.morseControlWarning && (
